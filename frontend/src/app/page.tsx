@@ -76,7 +76,7 @@ type Pengaturan = {
 
 type Statistik = {
   produksi: number;
-  populasi: number;
+  populasi: number | null;
   biayaPakan: number;
   penjualan: number;
 };
@@ -288,14 +288,31 @@ export default function Dashboard() {
       })()
     : "Pilih periode";
 
-  // Statistik Ringkasan Peternakan
+  // ==========================================
+  // STATISTIK RINGKASAN PETERNAKAN
+  // ==========================================
+
+  // Ambil data harian terakhir pada bulan yang dipilih
+  const dataPopulasiTerbaru = [...harianPeriodeRingkasan]
+    .sort((a, b) =>
+      tanggalKey(b.tanggal).localeCompare(tanggalKey(a.tanggal))
+    )[0];
+
+  // Populasi mengikuti data harian pada periode terpilih
+  const populasiPeriode =
+    dataPopulasiTerbaru &&
+    dataPopulasiTerbaru.populasi !== null &&
+    dataPopulasiTerbaru.populasi !== undefined
+      ? angka(dataPopulasiTerbaru.populasi)
+      : null;
+
   const statistik: Statistik = {
     produksi: harianPeriodeRingkasan.reduce(
       (total, item) => total + angka(item.panen),
       0
     ),
 
-    populasi: angka(pengaturan?.populasi_awal),
+    populasi: populasiPeriode,
 
     biayaPakan: harianPeriodeRingkasan.reduce(
       (total, item) =>
@@ -532,10 +549,18 @@ export default function Dashboard() {
 
           <StatCard
             title="Populasi Ayam"
-            value={formatAngka(statistik.populasi)}
+            value={
+              statistik.populasi === null
+                ? "—"
+                : formatAngka(statistik.populasi)
+            }
             unit="ekor"
             icon={Users}
-            description="Populasi dari Pengaturan Peternakan"
+            description={
+              statistik.populasi === null
+                ? "Belum ada data populasi pada periode ini"
+                : `Populasi terakhir tercatat pada ${formatTanggal(dataPopulasiTerbaru!.tanggal)}`
+            }
           />
 
           <StatCard

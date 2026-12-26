@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 
 import {
@@ -111,8 +112,15 @@ export default function AppShell({
 
         {/* LOGO */}
         <div className="flex items-center gap-3 border-b border-white/10 px-6 py-6">
-          <div className="rounded-xl bg-white/15 p-2.5">
-            <Sprout size={27} className="text-green-200" />
+          <div className="overflow-hidden rounded-xl bg-white/15 p-1.5">
+            <Image
+              src="/logo.jpeg"
+              alt="Logo Smart Farm Analytics"
+              width={48}
+              height={48}
+              priority
+              className="h-11 w-11 rounded-lg object-cover"
+            />
           </div>
 
           <div>

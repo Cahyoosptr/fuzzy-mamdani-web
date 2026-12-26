@@ -1,10 +1,10 @@
 
-
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Sprout, Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
+import Image from "next/image";
+import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -39,8 +39,15 @@ export default function LoginPage() {
           <div className="absolute -bottom-24 -left-20 h-72 w-72 rounded-full border-[35px] border-white/5" />
 
           <div className="relative z-10 flex items-center gap-3">
-            <div className="rounded-xl bg-white/15 p-3">
-              <Sprout size={30} className="text-green-200" />
+            <div className="overflow-hidden rounded-xl bg-white/15 p-1.5">
+              <Image
+                src="/logo.jpeg"
+                alt="Logo Smart Farm Analytics"
+                width={60}
+                height={60}
+                priority
+                className="h-14 w-14 rounded-lg object-cover"
+              />
             </div>
 
             <div>
@@ -160,4 +167,3 @@ export default function LoginPage() {
     </main>
   );
 }
-

@@ -1,5 +1,4 @@
 
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -16,9 +15,9 @@ import {
   NotebookPen,
   Settings,
   Bell,
-  ChevronDown,
   Sprout,
   LogOut,
+  X,
 } from "lucide-react";
 
 const menu = [
@@ -51,11 +50,9 @@ export default function AppShell({
   const router = useRouter();
 
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
-  // =====================================
   // PEMERIKSAAN LOGIN
-  // =====================================
-
   useEffect(() => {
     if (pathname === "/login") {
       setIsCheckingAuth(false);
@@ -75,10 +72,7 @@ export default function AppShell({
     setIsCheckingAuth(false);
   }, [pathname, router]);
 
-  // =====================================
   // LOGOUT
-  // =====================================
-
   const handleLogout = () => {
     sessionStorage.removeItem("smartfarm_login");
     router.replace("/login");
@@ -87,12 +81,12 @@ export default function AppShell({
   const currentTitle =
     pageTitles[pathname] ?? "Smart Farm Analytics";
 
-  // Halaman login tidak menggunakan sidebar
+  // HALAMAN LOGIN
   if (pathname === "/login") {
     return <>{children}</>;
   }
 
-  // Tampilan sementara saat pemeriksaan login
+  // PEMERIKSAAN SESI
   if (isCheckingAuth) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F5F8F5]">
@@ -223,15 +217,67 @@ export default function AppShell({
           <div className="flex items-center gap-3">
 
             {/* NOTIFIKASI */}
-            <button
-              type="button"
-              className="relative rounded-xl border border-gray-200 p-2.5 text-gray-500 hover:bg-gray-50"
-              aria-label="Notifikasi"
-              title="Notifikasi"
-            >
-              <Bell size={19} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" />
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() =>
+                  setIsNotificationOpen((prev) => !prev)
+                }
+                className="rounded-xl border border-gray-200 p-2.5 text-gray-500 transition hover:bg-gray-50"
+                aria-label="Notifikasi"
+                aria-expanded={isNotificationOpen}
+                title="Notifikasi"
+              >
+                <Bell size={19} />
+              </button>
+
+              {isNotificationOpen && (
+                <div className="absolute right-0 top-14 z-50 w-[320px] overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl sm:w-[360px]">
+
+                  <div className="flex items-center justify-between border-b border-gray-100 px-5 py-4">
+                    <div>
+                      <h3 className="font-bold text-gray-800">
+                        Notifikasi
+                      </h3>
+
+                      <p className="text-xs text-gray-400">
+                        Informasi aktivitas peternakan
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsNotificationOpen(false)}
+                      className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100"
+                      aria-label="Tutup notifikasi"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+
+                  <div className="px-5 py-10 text-center">
+                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-50">
+                      <Bell size={22} className="text-green-700" />
+                    </div>
+
+                    <p className="text-sm font-semibold text-gray-700">
+                      Belum ada notifikasi
+                    </p>
+
+                    <p className="mt-1 text-xs leading-relaxed text-gray-400">
+                      Informasi penyimpanan data, proses fuzzy,
+                      dan hasil evaluasi akan muncul di sini.
+                    </p>
+                  </div>
+
+                  <div className="border-t border-gray-100 bg-gray-50 px-5 py-3 text-center">
+                    <p className="text-[11px] text-gray-400">
+                      Smart Farm Analytics
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* ADMINISTRATOR */}
             <div className="flex items-center gap-2 border-l border-gray-200 pl-3">
@@ -243,15 +289,11 @@ export default function AppShell({
                 <p className="text-sm font-semibold text-gray-700">
                   Administrator
                 </p>
+
                 <p className="text-[11px] text-gray-400">
                   Pengelola Peternakan
                 </p>
               </div>
-
-              <ChevronDown
-                size={15}
-                className="hidden text-gray-400 sm:block"
-              />
 
               <button
                 type="button"
@@ -273,4 +315,3 @@ export default function AppShell({
     </div>
   );
 }
-

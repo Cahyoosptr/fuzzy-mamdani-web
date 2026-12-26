@@ -2,8 +2,9 @@
 
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 import {
   LayoutDashboard,
@@ -17,6 +18,7 @@ import {
   Bell,
   ChevronDown,
   Sprout,
+  LogOut,
 } from "lucide-react";
 
 const menu = [
@@ -46,7 +48,66 @@ export default function AppShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const currentTitle = pageTitles[pathname] ?? "Smart Farm Analytics";
+  const router = useRouter();
+
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+
+  // =====================================
+  // PEMERIKSAAN LOGIN
+  // =====================================
+
+  useEffect(() => {
+    if (pathname === "/login") {
+      setIsCheckingAuth(false);
+      return;
+    }
+
+    setIsCheckingAuth(true);
+
+    const isLoggedIn =
+      sessionStorage.getItem("smartfarm_login") === "true";
+
+    if (!isLoggedIn) {
+      router.replace("/login");
+      return;
+    }
+
+    setIsCheckingAuth(false);
+  }, [pathname, router]);
+
+  // =====================================
+  // LOGOUT
+  // =====================================
+
+  const handleLogout = () => {
+    sessionStorage.removeItem("smartfarm_login");
+    router.replace("/login");
+  };
+
+  const currentTitle =
+    pageTitles[pathname] ?? "Smart Farm Analytics";
+
+  // Halaman login tidak menggunakan sidebar
+  if (pathname === "/login") {
+    return <>{children}</>;
+  }
+
+  // Tampilan sementara saat pemeriksaan login
+  if (isCheckingAuth) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F5F8F5]">
+        <div className="text-center">
+          <Sprout
+            size={38}
+            className="mx-auto mb-3 animate-pulse text-green-700"
+          />
+          <p className="text-sm font-medium text-gray-600">
+            Memeriksa sesi login...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F5F8F5] md:flex">
@@ -54,10 +115,10 @@ export default function AppShell({
       {/* SIDEBAR */}
       <aside className="flex w-full flex-col bg-[#164B35] text-white md:fixed md:inset-y-0 md:w-[250px] md:overflow-y-auto">
 
-        {/* LOGO DAN IDENTITAS */}
+        {/* LOGO */}
         <div className="flex items-center gap-3 border-b border-white/10 px-6 py-6">
           <div className="rounded-xl bg-white/15 p-2.5">
-            <Sprout size={27} strokeWidth={2} className="text-green-200" />
+            <Sprout size={27} className="text-green-200" />
           </div>
 
           <div>
@@ -79,6 +140,7 @@ export default function AppShell({
           <nav className="space-y-1">
             {menu.map((item) => {
               const Icon = item.icon;
+
               const active =
                 item.href === "/"
                   ? pathname === "/"
@@ -127,7 +189,9 @@ export default function AppShell({
           <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
             <Sprout size={25} className="mb-3 text-green-200" />
 
-            <p className="text-sm font-semibold">Smart Farming</p>
+            <p className="text-sm font-semibold">
+              Smart Farming
+            </p>
 
             <p className="mt-1 text-xs leading-relaxed text-green-100">
               Kelola peternakan lebih cerdas dengan analisis Fuzzy Mamdani.
@@ -145,6 +209,7 @@ export default function AppShell({
 
         {/* HEADER */}
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-100 bg-white/95 px-5 py-4 backdrop-blur md:px-8">
+
           <div>
             <p className="text-xs text-gray-400">
               Smart Farm Analytics / {currentTitle}
@@ -156,15 +221,19 @@ export default function AppShell({
           </div>
 
           <div className="flex items-center gap-3">
+
+            {/* NOTIFIKASI */}
             <button
               type="button"
               className="relative rounded-xl border border-gray-200 p-2.5 text-gray-500 hover:bg-gray-50"
               aria-label="Notifikasi"
+              title="Notifikasi"
             >
               <Bell size={19} />
               <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" />
             </button>
 
+            {/* ADMINISTRATOR */}
             <div className="flex items-center gap-2 border-l border-gray-200 pl-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green-100 font-bold text-green-800">
                 A
@@ -183,6 +252,16 @@ export default function AppShell({
                 size={15}
                 className="hidden text-gray-400 sm:block"
               />
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="ml-1 flex items-center gap-2 rounded-lg border border-red-100 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                title="Keluar dari aplikasi"
+              >
+                <LogOut size={15} />
+                <span className="hidden sm:inline">Keluar</span>
+              </button>
             </div>
           </div>
         </header>

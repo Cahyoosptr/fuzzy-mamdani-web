@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+
 import {
   Plus,
   Search,
@@ -47,7 +48,7 @@ export default function DataHarianPage() {
   const [cari, setCari] = useState("");
 
   const [form, setForm] = useState({
-    tanggal: new Date().toISOString().slice(0, 10),
+    tanggal: "",
     panen: "",
     populasi: "",
     pakan: "",

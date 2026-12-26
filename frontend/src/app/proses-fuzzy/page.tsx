@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Info,
   Activity,
+  CheckCircle2,
 } from "lucide-react";
 
 type Hasil = {
@@ -21,14 +22,24 @@ type Hasil = {
 
 const API_URL = "http://127.0.0.1:8000";
 
+function tanggalHariIni() {
+  const sekarang = new Date();
+  const tahun = sekarang.getFullYear();
+  const bulan = String(sekarang.getMonth() + 1).padStart(2, "0");
+  const hari = String(sekarang.getDate()).padStart(2, "0");
+
+  return `${tahun}-${bulan}-${hari}`;
+}
+
 export default function ProsesFuzzy() {
   const [panen, setPanen] = useState("");
-const [hargaPakan, setHargaPakan] = useState("");
-const [hargaJual, setHargaJual] = useState("");
+  const [hargaPakan, setHargaPakan] = useState("");
+  const [hargaJual, setHargaJual] = useState("");
 
   const [hasil, setHasil] = useState<Hasil | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [pesanSukses, setPesanSukses] = useState("");
 
   const prosesFuzzy = async () => {
     const p = Number(panen);
@@ -45,14 +56,17 @@ const [hargaJual, setHargaJual] = useState("");
     ) {
       setError("Mohon isi semua input dengan angka yang valid.");
       setHasil(null);
+      setPesanSukses("");
       return;
     }
 
     setLoading(true);
     setError("");
+    setPesanSukses("");
     setHasil(null);
 
     try {
+      // 1. PROSES PERHITUNGAN FUZZY
       const response = await fetch(`${API_URL}/hitung-fuzzy`, {
         method: "POST",
         headers: {
@@ -87,13 +101,44 @@ const [hargaJual, setHargaJual] = useState("");
           "Hasil evaluasi menunjukkan kondisi usaha berada pada kategori normal.";
       }
 
-      setHasil({
+      const hasilBaru = {
         skor,
         kategori,
         keterangan,
+      };
+
+      setHasil(hasilBaru);
+
+      // 2. SIMPAN HASIL EVALUASI KE SUPABASE MELALUI FASTAPI
+      const responseSimpan = await fetch(`${API_URL}/hasil-evaluasi`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tanggal: tanggalHariIni(),
+          panen: p,
+          harga_pakan: hp,
+          harga_jual: hj,
+          skor: skor,
+          kategori: kategori,
+          data_harian_id: null,
+        }),
       });
+
+      const dataSimpan = await responseSimpan.json();
+
+      if (!responseSimpan.ok) {
+        throw new Error(
+          dataSimpan.detail || "Hasil dihitung, tetapi gagal disimpan."
+        );
+      }
+
+      setPesanSukses(
+        "Hasil evaluasi berhasil dihitung dan disimpan ke database."
+      );
     } catch (err) {
-      console.error("Kesalahan API:", err);
+      console.error("Kesalahan proses fuzzy:", err);
 
       setError(
         err instanceof Error
@@ -111,6 +156,7 @@ const [hargaJual, setHargaJual] = useState("");
     setHargaJual("");
     setHasil(null);
     setError("");
+    setPesanSukses("");
   };
 
   return (
@@ -184,6 +230,7 @@ const [hargaJual, setHargaJual] = useState("");
               setPanen(e.target.value);
               setHasil(null);
               setError("");
+              setPesanSukses("");
             }}
             className="w-full rounded-xl border border-gray-200 px-4 py-3 text-lg font-semibold text-gray-800 outline-none focus:border-green-500"
             placeholder="Masukkan hasil panen"
@@ -217,6 +264,7 @@ const [hargaJual, setHargaJual] = useState("");
               setHargaPakan(e.target.value);
               setHasil(null);
               setError("");
+              setPesanSukses("");
             }}
             className="w-full rounded-xl border border-gray-200 px-4 py-3 text-lg font-semibold text-gray-800 outline-none focus:border-green-500"
             placeholder="Masukkan harga pakan"
@@ -250,6 +298,7 @@ const [hargaJual, setHargaJual] = useState("");
               setHargaJual(e.target.value);
               setHasil(null);
               setError("");
+              setPesanSukses("");
             }}
             className="w-full rounded-xl border border-gray-200 px-4 py-3 text-lg font-semibold text-gray-800 outline-none focus:border-green-500"
             placeholder="Masukkan harga jual"
@@ -265,7 +314,7 @@ const [hargaJual, setHargaJual] = useState("");
           className="flex items-center gap-2 rounded-xl bg-green-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <Play size={17} />
-          {loading ? "Sedang Menghitung..." : "Proses Evaluasi"}
+          {loading ? "Sedang Memproses..." : "Proses Evaluasi"}
         </button>
 
         <button
@@ -282,6 +331,14 @@ const [hargaJual, setHargaJual] = useState("");
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
+        </div>
+      )}
+
+      {/* PESAN SUKSES */}
+      {pesanSukses && (
+        <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+          <CheckCircle2 size={20} />
+          {pesanSukses}
         </div>
       )}
 

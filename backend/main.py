@@ -2,6 +2,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from typing import Optional
 
 from fuzzy_mamdani import hitung_fuzzy
 from db import supabase
@@ -49,6 +50,20 @@ class DataHargaInput(BaseModel):
     harga: float
     catatan: str = ""
 
+class HasilEvaluasiInput(BaseModel):
+    tanggal: str
+    panen: float
+    harga_pakan: float
+    harga_jual: float
+    skor: float
+    kategori: str
+    data_harian_id: int | None = None
+
+class CatatanInput(BaseModel):
+    tanggal: str
+    kategori: str
+    judul: str
+    isi: str
 
 # ==========================================
 # FUNGSI FORMAT DATA
@@ -98,6 +113,52 @@ def ubah_ke_database_harga(data):
         "keterangan": data.catatan
     }
 
+# ==========================================
+# FORMAT HASIL EVALUASI
+# ==========================================
+
+def format_hasil_evaluasi(row):
+    return {
+        "id": int(row["id"]),
+        "data_harian_id": row.get("data_harian_id"),
+        "tanggal": str(row["tanggal"]),
+        "panen": float(row["panen"]),
+        "harga_pakan": float(row["harga_pakan"]),
+        "harga_jual": float(row["harga_jual"]),
+        "skor": float(row["skor"]),
+        "kategori": row["kategori"]
+    }
+
+
+def ubah_ke_database_evaluasi(data):
+    return {
+        "data_harian_id": data.data_harian_id,
+        "tanggal": data.tanggal,
+        "panen": data.panen,
+        "harga_pakan": data.harga_pakan,
+        "harga_jual": data.harga_jual,
+        "skor": data.skor,
+        "kategori": data.kategori
+    }
+
+def format_catatan(row):
+    return {
+        "id": int(row["id"]),
+        "tanggal": str(row["tanggal"]),
+        "kategori": row["kategori"],
+        "judul": row["judul"],
+        "isi": row["isi"]
+    }
+
+
+def ubah_ke_database_catatan(data):
+    return {
+        "tanggal": data.tanggal,
+        "kategori": data.kategori,
+        "judul": data.judul,
+        "isi": data.isi
+    }
+    
 # ==========================================
 # HALAMAN UTAMA
 # ==========================================
@@ -430,4 +491,56 @@ def hapus_data_harga(data_id: int):
         raise HTTPException(
             status_code=500,
             detail=f"Gagal menghapus data harga: {str(e)}"
+        )
+    
+# ==========================================
+# HASIL EVALUASI - SIMPAN DATA
+# ==========================================
+
+@app.post("/hasil-evaluasi")
+def simpan_hasil_evaluasi(data: HasilEvaluasiInput):
+    try:
+        payload = ubah_ke_database_evaluasi(data)
+
+        hasil = (
+            supabase.table("hasil_evaluasi")
+            .insert(payload)
+            .execute()
+        )
+
+        return {
+            "status": "success",
+            "message": "Hasil evaluasi berhasil disimpan",
+            "data": format_hasil_evaluasi(hasil.data[0])
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal menyimpan hasil evaluasi: {str(e)}"
+        )
+
+@app.get("/hasil-evaluasi")
+def ambil_hasil_evaluasi():
+    try:
+        hasil = (
+            supabase.table("hasil_evaluasi")
+            .select("*")
+            .order("tanggal", desc=True)
+            .order("id", desc=True)
+            .execute()
+        )
+
+        return {
+            "status": "success",
+            "data": [
+                format_hasil_evaluasi(row)
+                for row in hasil.data
+            ]
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal mengambil hasil evaluasi: {str(e)}"
         )

@@ -5,42 +5,155 @@ from itertools import product
 
 
 # ==========================================
-# 1. SEMESTA PEMBICARAAN
+# 1. SEMESTA PEMBICARAAN OUTPUT
 # ==========================================
 
-PANEN = np.arange(40, 55, 1)
-PAKAN = np.arange(7500, 8801, 1)
-JUAL = np.arange(18000, 25001, 1)
 OUTPUT = np.arange(0, 101, 1)
 
 
 # ==========================================
-# 2. FUNGSI KEANGGOTAAN INPUT
+# 2. FUNGSI KEANGGOTAAN INPUT DINAMIS
 # ==========================================
 
-# Hasil Panen
-panen_rendah = fuzz.trapmf(PANEN, [40, 40, 44, 48])
-panen_normal = fuzz.trimf(PANEN, [46, 48, 50])
-panen_tinggi = fuzz.trapmf(PANEN, [48, 52, 54, 54])
+def buat_semesta(minimum, maksimum, jumlah=1001):
+    """
+    Membuat semesta pembicaraan berdasarkan
+    nilai minimum dan maksimum dari Pengaturan.
+    """
+    minimum = float(minimum)
+    maksimum = float(maksimum)
 
-# Harga Pakan
-pakan_murah = fuzz.trapmf(PAKAN, [7500, 7500, 7800, 8200])
-pakan_normal = fuzz.trapmf(PAKAN, [7900, 8000, 8400, 8600])
-pakan_mahal = fuzz.trapmf(PAKAN, [8400, 8500, 8800, 8800])
+    if not np.isfinite(minimum) or not np.isfinite(maksimum):
+        raise ValueError("Rentang harus berupa angka yang valid.")
 
-# Harga Jual
-jual_rendah = fuzz.trapmf(JUAL, [18000, 18000, 19000, 20000])
-jual_normal = fuzz.trapmf(JUAL, [19000, 19500, 21900, 23000])
-jual_tinggi = fuzz.trapmf(JUAL, [21900, 22500, 25000, 25000])
+    if minimum >= maksimum:
+        raise ValueError("Nilai minimum harus lebih kecil dari maksimum.")
+
+    return np.linspace(minimum, maksimum, jumlah)
+
+
+def buat_fungsi_panen(semesta):
+    minimum = semesta[0]
+    maksimum = semesta[-1]
+    rentang = maksimum - minimum
+
+    return {
+        "Rendah": fuzz.trapmf(
+            semesta,
+            [
+                minimum,
+                minimum,
+                minimum + rentang * 0.27,
+                minimum + rentang * 0.53
+            ]
+        ),
+        "Normal": fuzz.trimf(
+            semesta,
+            [
+                minimum + rentang * 0.40,
+                minimum + rentang * 0.57,
+                minimum + rentang * 0.73
+            ]
+        ),
+        "Tinggi": fuzz.trapmf(
+            semesta,
+            [
+                minimum + rentang * 0.53,
+                minimum + rentang * 0.80,
+                maksimum,
+                maksimum
+            ]
+        )
+    }
+
+
+def buat_fungsi_pakan(semesta):
+    minimum = semesta[0]
+    maksimum = semesta[-1]
+    rentang = maksimum - minimum
+
+    return {
+        "Murah": fuzz.trapmf(
+            semesta,
+            [
+                minimum,
+                minimum,
+                minimum + rentang * 0.23,
+                minimum + rentang * 0.54
+            ]
+        ),
+        "Normal": fuzz.trapmf(
+            semesta,
+            [
+                minimum + rentang * 0.31,
+                minimum + rentang * 0.38,
+                minimum + rentang * 0.69,
+                minimum + rentang * 0.85
+            ]
+        ),
+        "Mahal": fuzz.trapmf(
+            semesta,
+            [
+                minimum + rentang * 0.69,
+                minimum + rentang * 0.77,
+                maksimum,
+                maksimum
+            ]
+        )
+    }
+
+
+def buat_fungsi_jual(semesta):
+    minimum = semesta[0]
+    maksimum = semesta[-1]
+    rentang = maksimum - minimum
+
+    return {
+        "Rendah": fuzz.trapmf(
+            semesta,
+            [
+                minimum,
+                minimum,
+                minimum + rentang * 0.14,
+                minimum + rentang * 0.29
+            ]
+        ),
+        "Normal": fuzz.trapmf(
+            semesta,
+            [
+                minimum + rentang * 0.14,
+                minimum + rentang * 0.21,
+                minimum + rentang * 0.56,
+                minimum + rentang * 0.71
+            ]
+        ),
+        "Tinggi": fuzz.trapmf(
+            semesta,
+            [
+                minimum + rentang * 0.56,
+                minimum + rentang * 0.64,
+                maksimum,
+                maksimum
+            ]
+        )
+    }
 
 
 # ==========================================
-# 3. FUNGSI KEANGGOTAAN OUTPUT
+# 3. FUNGSI KEANGGOTAAN OUTPUT TETAP
 # ==========================================
 
-output_rendah = fuzz.trapmf(OUTPUT, [0, 0, 40, 50])
-output_normal = fuzz.trapmf(OUTPUT, [40, 45, 70, 75])
-output_tinggi = fuzz.trapmf(OUTPUT, [70, 75, 100, 100])
+output_rendah = fuzz.trapmf(
+    OUTPUT, [0, 0, 40, 50]
+)
+
+output_normal = fuzz.trapmf(
+    OUTPUT, [40, 45, 70, 75]
+)
+
+output_tinggi = fuzz.trapmf(
+    OUTPUT, [70, 75, 100, 100]
+)
 
 
 # ==========================================
@@ -104,7 +217,17 @@ for panen, pakan, jual in product(
 # 5. PROSES FUZZY MAMDANI
 # ==========================================
 
-def hitung_fuzzy(nilai_panen, nilai_pakan, nilai_jual):
+def hitung_fuzzy(
+    nilai_panen,
+    nilai_pakan,
+    nilai_jual,
+    panen_min,
+    panen_max,
+    harga_pakan_min,
+    harga_pakan_max,
+    harga_jual_min,
+    harga_jual_max
+):
 
     # --------------------------------------
     # Validasi input
@@ -114,68 +237,79 @@ def hitung_fuzzy(nilai_panen, nilai_pakan, nilai_jual):
     nilai_pakan = float(nilai_pakan)
     nilai_jual = float(nilai_jual)
 
-    if not all(np.isfinite(v) for v in [
+    nilai_input = [
         nilai_panen,
         nilai_pakan,
         nilai_jual
-    ]):
+    ]
+
+    if not all(np.isfinite(v) for v in nilai_input):
         raise ValueError("Semua input harus berupa angka yang valid.")
 
     # --------------------------------------
-    # Penyesuaian nilai di luar rentang
-    # Menggunakan metode CLAMPING
+    # Membuat semesta berdasarkan Pengaturan
     # --------------------------------------
 
-    panen_proses = np.clip(
-        nilai_panen, PANEN[0], PANEN[-1]
-    )
+    PANEN = buat_semesta(panen_min, panen_max)
+    PAKAN = buat_semesta(harga_pakan_min, harga_pakan_max)
+    JUAL = buat_semesta(harga_jual_min, harga_jual_max)
 
-    pakan_proses = np.clip(
-        nilai_pakan, PAKAN[0], PAKAN[-1]
-    )
+    # --------------------------------------
+    # Validasi batas input
+    # --------------------------------------
 
-    jual_proses = np.clip(
-        nilai_jual, JUAL[0], JUAL[-1]
-    )
+    if not panen_min <= nilai_panen <= panen_max:
+        raise ValueError(
+            f"Nilai panen harus berada antara {panen_min} dan {panen_max}."
+        )
+
+    if not harga_pakan_min <= nilai_pakan <= harga_pakan_max:
+        raise ValueError(
+            f"Harga pakan harus berada antara {harga_pakan_min} dan {harga_pakan_max}."
+        )
+
+    if not harga_jual_min <= nilai_jual <= harga_jual_max:
+        raise ValueError(
+            f"Harga jual harus berada antara {harga_jual_min} dan {harga_jual_max}."
+        )
+
+    # --------------------------------------
+    # Membuat fungsi keanggotaan dinamis
+    # --------------------------------------
+
+    fungsi_panen = buat_fungsi_panen(PANEN)
+    fungsi_pakan = buat_fungsi_pakan(PAKAN)
+    fungsi_jual = buat_fungsi_jual(JUAL)
 
     # --------------------------------------
     # Fuzzifikasi
     # --------------------------------------
 
     derajat_panen = {
-        "Rendah": fuzz.interp_membership(
-            PANEN, panen_rendah, panen_proses
-        ),
-        "Normal": fuzz.interp_membership(
-            PANEN, panen_normal, panen_proses
-        ),
-        "Tinggi": fuzz.interp_membership(
-            PANEN, panen_tinggi, panen_proses
+        nama: fuzz.interp_membership(
+            PANEN,
+            fungsi,
+            nilai_panen
         )
+        for nama, fungsi in fungsi_panen.items()
     }
 
     derajat_pakan = {
-        "Murah": fuzz.interp_membership(
-            PAKAN, pakan_murah, pakan_proses
-        ),
-        "Normal": fuzz.interp_membership(
-            PAKAN, pakan_normal, pakan_proses
-        ),
-        "Mahal": fuzz.interp_membership(
-            PAKAN, pakan_mahal, pakan_proses
+        nama: fuzz.interp_membership(
+            PAKAN,
+            fungsi,
+            nilai_pakan
         )
+        for nama, fungsi in fungsi_pakan.items()
     }
 
     derajat_jual = {
-        "Rendah": fuzz.interp_membership(
-            JUAL, jual_rendah, jual_proses
-        ),
-        "Normal": fuzz.interp_membership(
-            JUAL, jual_normal, jual_proses
-        ),
-        "Tinggi": fuzz.interp_membership(
-            JUAL, jual_tinggi, jual_proses
+        nama: fuzz.interp_membership(
+            JUAL,
+            fungsi,
+            nilai_jual
         )
+        for nama, fungsi in fungsi_jual.items()
     }
 
     # --------------------------------------
@@ -192,20 +326,17 @@ def hitung_fuzzy(nilai_panen, nilai_pakan, nilai_jual):
 
     for aturan in ATURAN:
 
-        # Operator AND menggunakan MIN
         alpha = min(
             derajat_panen[aturan["panen"]],
             derajat_pakan[aturan["pakan"]],
             derajat_jual[aturan["jual"]]
         )
 
-        # Implikasi MIN
         hasil_implikasi = np.fmin(
             alpha,
             fungsi_output[aturan["output"]]
         )
 
-        # Agregasi MAX
         agregasi = np.fmax(
             agregasi,
             hasil_implikasi

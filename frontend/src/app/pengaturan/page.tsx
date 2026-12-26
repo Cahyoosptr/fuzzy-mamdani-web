@@ -30,6 +30,13 @@ type Pengaturan = {
   satuan_pakan: string;
   mata_uang: string;
   nama_laporan: string;
+
+  panen_min: number | null;
+  panen_max: number | null;
+  harga_pakan_min: number | null;
+  harga_pakan_max: number | null;
+  harga_jual_min: number | null;
+  harga_jual_max: number | null;
 };
 
 const pengaturanAwal: Pengaturan = {
@@ -42,6 +49,13 @@ const pengaturanAwal: Pengaturan = {
   satuan_pakan: "kg",
   mata_uang: "Rupiah",
   nama_laporan: "Fuzzy Telur - Smart Farm Analytics",
+
+  panen_min: null,
+  panen_max: null,
+  harga_pakan_min: null,
+  harga_pakan_max: null,
+  harga_jual_min: null,
+  harga_jual_max: null,
 };
 
 export default function PengaturanPage() {
@@ -87,7 +101,7 @@ export default function PengaturanPage() {
 
   function ubahData(
     field: keyof Pengaturan,
-    value: string | number
+    value: string | number | null
   ) {
     setData((sebelumnya) => ({
       ...sebelumnya,
@@ -96,6 +110,16 @@ export default function PengaturanPage() {
 
     setPesan("");
     setError("");
+  }
+
+  function ubahRentang(
+    field: keyof Pengaturan,
+    value: string
+  ) {
+    ubahData(
+      field,
+      value === "" ? null : Number(value)
+    );
   }
 
   async function simpanPengaturan(
@@ -111,6 +135,47 @@ export default function PengaturanPage() {
     if (data.populasi_awal <= 0) {
       setError("Populasi ayam harus lebih dari 0.");
       return;
+    }
+
+    const pasanganRentang = [
+      {
+        nama: "Jumlah panen",
+        min: data.panen_min,
+        max: data.panen_max,
+      },
+      {
+        nama: "Harga pakan",
+        min: data.harga_pakan_min,
+        max: data.harga_pakan_max,
+      },
+      {
+        nama: "Harga jual",
+        min: data.harga_jual_min,
+        max: data.harga_jual_max,
+      },
+    ];
+
+    for (const item of pasanganRentang) {
+      if (
+        (item.min === null) !==
+        (item.max === null)
+      ) {
+        setError(
+          `Minimum dan maksimum ${item.nama} harus diisi berpasangan.`
+        );
+        return;
+      }
+
+      if (
+        item.min !== null &&
+        item.max !== null &&
+        item.min >= item.max
+      ) {
+        setError(
+          `Minimum ${item.nama} harus lebih kecil dari maksimum.`
+        );
+        return;
+      }
     }
 
     try {
@@ -158,6 +223,9 @@ export default function PengaturanPage() {
 
   const labelClass =
     "mb-2 block text-sm font-medium text-gray-700";
+
+  const parameterInputClass =
+    "w-full rounded-xl border border-purple-200 bg-white px-4 py-3 text-sm text-gray-800 outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-100";
 
   if (loading) {
     return (
@@ -407,70 +475,198 @@ export default function PengaturanPage() {
                 Parameter Fuzzy Mamdani
               </h2>
               <p className="mt-1 text-xs text-gray-500">
-                Informasi rentang variabel dalam perhitungan fuzzy.
+                Atur rentang minimum dan maksimum variabel input.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-4">
-            {[
-              {
-                nama: "Jumlah Panen",
-                rentang: "Dinamis",
-                keterangan: "Mengikuti perubahan jumlah panen",
-                icon: Egg,
-              },
-              {
-                nama: "Harga Pakan",
-                rentang: "Dinamis",
-                keterangan: "Mengikuti perubahan harga pakan",
-                icon: Scale,
-              },
-              {
-                nama: "Harga Jual",
-                rentang: "Dinamis",
-                keterangan: "Mengikuti perubahan harga jual telur",
-                icon: Scale,
-              },
-              {
-                nama: "Hasil Fuzzy",
-                rentang: "0 – 100",
-                keterangan: "Rentang output tetap",
-                icon: BrainCircuit,
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              const tetap = item.nama === "Hasil Fuzzy";
-
-              return (
-                <div
-                  key={item.nama}
-                  className="rounded-xl border border-gray-100 bg-gray-50 p-4"
-                >
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-600">
-                      {item.nama}
-                    </span>
-                    <Icon size={18} className="text-purple-600" />
-                  </div>
-
-                  <p className="text-lg font-bold text-gray-800">
-                    {item.rentang}
-                  </p>
-
-                  <p className="mt-2 text-xs text-gray-400">
-                    {item.keterangan}
-                  </p>
-
-                  {tetap && (
-                    <div className="mt-3 inline-flex items-center gap-1 rounded-lg bg-purple-100 px-2 py-1 text-xs text-purple-700">
-                      <Lock size={12} />
-                      Tetap
-                    </div>
-                  )}
+          <div className="space-y-5 p-5 sm:p-6">
+            {/* PANEN */}
+            <div className="rounded-xl border border-gray-100 p-4 sm:p-5">
+              <div className="mb-4 flex items-center gap-2">
+                <div className="rounded-lg bg-green-100 p-2 text-green-700">
+                  <Egg size={19} />
                 </div>
-              );
-            })}
+                <div>
+                  <h3 className="font-semibold text-gray-800">
+                    Jumlah Panen
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Satuan: {data.satuan_panen}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass}>
+                    Nilai Minimum
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    className={parameterInputClass}
+                    value={data.panen_min ?? ""}
+                    onChange={(e) =>
+                      ubahRentang("panen_min", e.target.value)
+                    }
+                    placeholder="Masukkan minimum panen"
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Nilai Maksimum
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    className={parameterInputClass}
+                    value={data.panen_max ?? ""}
+                    onChange={(e) =>
+                      ubahRentang("panen_max", e.target.value)
+                    }
+                    placeholder="Masukkan maksimum panen"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* HARGA PAKAN */}
+            <div className="rounded-xl border border-gray-100 p-4 sm:p-5">
+              <div className="mb-4 flex items-center gap-2">
+                <div className="rounded-lg bg-blue-100 p-2 text-blue-700">
+                  <Scale size={19} />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-800">
+                    Harga Pakan
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Satuan: {data.mata_uang}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass}>
+                    Nilai Minimum
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    className={parameterInputClass}
+                    value={data.harga_pakan_min ?? ""}
+                    onChange={(e) =>
+                      ubahRentang("harga_pakan_min", e.target.value)
+                    }
+                    placeholder="Masukkan minimum harga pakan"
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Nilai Maksimum
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    className={parameterInputClass}
+                    value={data.harga_pakan_max ?? ""}
+                    onChange={(e) =>
+                      ubahRentang("harga_pakan_max", e.target.value)
+                    }
+                    placeholder="Masukkan maksimum harga pakan"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* HARGA JUAL */}
+            <div className="rounded-xl border border-gray-100 p-4 sm:p-5">
+              <div className="mb-4 flex items-center gap-2">
+                <div className="rounded-lg bg-orange-100 p-2 text-orange-700">
+                  <Scale size={19} />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-gray-800">
+                    Harga Jual Telur
+                  </h3>
+                  <p className="text-xs text-gray-400">
+                    Satuan: {data.mata_uang}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass}>
+                    Nilai Minimum
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    className={parameterInputClass}
+                    value={data.harga_jual_min ?? ""}
+                    onChange={(e) =>
+                      ubahRentang("harga_jual_min", e.target.value)
+                    }
+                    placeholder="Masukkan minimum harga jual"
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Nilai Maksimum
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    className={parameterInputClass}
+                    value={data.harga_jual_max ?? ""}
+                    onChange={(e) =>
+                      ubahRentang("harga_jual_max", e.target.value)
+                    }
+                    placeholder="Masukkan maksimum harga jual"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* OUTPUT TETAP */}
+            <div className="rounded-xl border border-purple-100 bg-purple-50 p-4 sm:p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-lg bg-purple-100 p-2 text-purple-700">
+                    <BrainCircuit size={20} />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-gray-800">
+                      Output Hasil Fuzzy
+                    </h3>
+                    <p className="text-xs text-gray-500">
+                      Rentang hasil perhitungan
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xl font-bold text-purple-800">
+                    0 – 100
+                  </span>
+                  <Lock size={16} className="text-purple-600" />
+                </div>
+              </div>
+              <p className="mt-3 text-xs leading-relaxed text-purple-800">
+                Rentang output dan fungsi keanggotaan output tetap
+                dipertahankan dalam algoritma penelitian.
+              </p>
+            </div>
           </div>
 
           <div className="mx-5 mb-5 rounded-xl border border-purple-100 bg-purple-50 p-4 sm:mx-6 sm:mb-6">
@@ -480,10 +676,11 @@ export default function PengaturanPage() {
                 className="mt-0.5 shrink-0 text-purple-600"
               />
               <p className="text-xs leading-relaxed text-purple-800">
-                Rentang jumlah panen, harga pakan, dan harga jual
-                bersifat dinamis mengikuti kondisi data peternakan.
-                Rentang output hasil Fuzzy Mamdani tetap 0–100
-                dan jumlah aturan penelitian tetap 9 aturan.
+                Isi nilai minimum dan maksimum untuk setiap variabel.
+                Kedua nilai dalam satu variabel harus diisi berpasangan.
+                Rentang ini digunakan untuk membentuk fungsi keanggotaan
+                input secara dinamis. Output tetap 0–100 dan basis aturan
+                yang digunakan saat ini terdiri dari 27 aturan.
               </p>
             </div>
           </div>

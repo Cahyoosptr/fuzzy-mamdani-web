@@ -195,23 +195,105 @@ def home():
 # FUZZY MAMDANI
 # ==========================================
 
+
 @app.post("/hitung-fuzzy")
 def proses_fuzzy(data: DataFuzzy):
-    hasil = hitung_fuzzy(
-        data.panen,
-        data.pakan,
-        data.jual
-    )
+    try:
+        # Ambil pengaturan peternakan dari Supabase
+        pengaturan = (
+            supabase.table("pengaturan")
+            .select("*")
+            .order("id", desc=False)
+            .limit(1)
+            .execute()
+        )
 
-    return {
-        "status": "success",
-        "input": {
-            "panen": data.panen,
-            "pakan": data.pakan,
-            "jual": data.jual
-        },
-        "hasil": hasil
-    }
+        if not pengaturan.data:
+            raise HTTPException(
+                status_code=400,
+                detail="Pengaturan peternakan belum tersedia."
+            )
+
+        konfigurasi = pengaturan.data[0]
+
+        # Ambil enam parameter Fuzzy
+        panen_min = konfigurasi.get("panen_min")
+        panen_max = konfigurasi.get("panen_max")
+
+        harga_pakan_min = konfigurasi.get("harga_pakan_min")
+        harga_pakan_max = konfigurasi.get("harga_pakan_max")
+
+        harga_jual_min = konfigurasi.get("harga_jual_min")
+        harga_jual_max = konfigurasi.get("harga_jual_max")
+
+        # Pastikan semua parameter sudah diisi
+        parameter = {
+            "Panen": (panen_min, panen_max),
+            "Harga pakan": (harga_pakan_min, harga_pakan_max),
+            "Harga jual": (harga_jual_min, harga_jual_max)
+        }
+
+        for nama, rentang in parameter.items():
+            minimum, maksimum = rentang
+
+            if minimum is None or maksimum is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Rentang minimum dan maksimum {nama} belum diatur. Silakan lengkapi melalui halaman Pengaturan."
+                )
+
+            if float(minimum) >= float(maksimum):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Rentang {nama} tidak valid. Minimum harus lebih kecil dari maksimum."
+                )
+
+        # Jalankan perhitungan Fuzzy Mamdani
+        hasil = hitung_fuzzy(
+            data.panen,
+            data.pakan,
+            data.jual,
+            panen_min=float(panen_min),
+            panen_max=float(panen_max),
+            harga_pakan_min=float(harga_pakan_min),
+            harga_pakan_max=float(harga_pakan_max),
+            harga_jual_min=float(harga_jual_min),
+            harga_jual_max=float(harga_jual_max)
+        )
+
+        return {
+            "status": "success",
+            "input": {
+                "panen": data.panen,
+                "pakan": data.pakan,
+                "jual": data.jual
+            },
+            "parameter_fuzzy": {
+                "panen_min": panen_min,
+                "panen_max": panen_max,
+                "harga_pakan_min": harga_pakan_min,
+                "harga_pakan_max": harga_pakan_max,
+                "harga_jual_min": harga_jual_min,
+                "harga_jual_max": harga_jual_max
+            },
+            "hasil": hasil
+        }
+
+    except HTTPException:
+        raise
+
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=str(e)
+        )
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal melakukan perhitungan Fuzzy: {str(e)}"
+        )
+
 
 
 # ==========================================

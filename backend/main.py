@@ -42,6 +42,13 @@ class DataHarianInput(BaseModel):
     hargaJual: float
     catatan: str = ""
 
+class DataHargaInput(BaseModel):
+    tanggal: str
+    jenis: str
+    nama: str
+    harga: float
+    catatan: str = ""
+
 
 # ==========================================
 # FUNGSI FORMAT DATA
@@ -71,6 +78,25 @@ def ubah_ke_database(data):
         "catatan": data.catatan
     }
 
+def format_data_harga(row):
+    return {
+        "id": int(row["id"]),
+        "tanggal": str(row["tanggal"]),
+        "jenis": row["jenis"],
+        "nama": row["nama"],
+        "harga": float(row["harga"]),
+        "catatan": row.get("keterangan") or ""
+    }
+
+
+def ubah_ke_database_harga(data):
+    return {
+        "tanggal": data.tanggal,
+        "jenis": data.jenis,
+        "nama": data.nama,
+        "harga": data.harga,
+        "keterangan": data.catatan
+    }
 
 # ==========================================
 # HALAMAN UTAMA
@@ -247,4 +273,161 @@ def hapus_data_harian(data_id: int):
         raise HTTPException(
             status_code=500,
             detail=f"Gagal menghapus data: {str(e)}"
+        )
+
+# ==========================================
+# DATA HARGA - AMBIL SEMUA DATA
+# ==========================================
+
+@app.get("/data-harga")
+def ambil_data_harga():
+    try:
+        hasil = (
+            supabase.table("data_harga")
+            .select("*")
+            .order("tanggal", desc=True)
+            .order("id", desc=True)
+            .execute()
+        )
+
+        return {
+            "status": "success",
+            "data": [
+                format_data_harga(row)
+                for row in hasil.data
+            ]
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal mengambil data harga: {str(e)}"
+        )
+
+
+# ==========================================
+# DATA HARGA - TAMBAH DATA
+# ==========================================
+
+@app.post("/data-harga")
+def tambah_data_harga(data: DataHargaInput):
+    try:
+        if data.jenis not in ["Pakan", "Telur"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Jenis harga harus Pakan atau Telur."
+            )
+
+        if data.harga <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Harga harus lebih dari 0."
+            )
+
+        payload = ubah_ke_database_harga(data)
+
+        hasil = (
+            supabase.table("data_harga")
+            .insert(payload)
+            .execute()
+        )
+
+        return {
+            "status": "success",
+            "message": "Data harga berhasil disimpan",
+            "data": format_data_harga(hasil.data[0])
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal menyimpan data harga: {str(e)}"
+        )
+
+
+# ==========================================
+# DATA HARGA - EDIT DATA
+# ==========================================
+
+@app.put("/data-harga/{data_id}")
+def edit_data_harga(data_id: int, data: DataHargaInput):
+    try:
+        if data.jenis not in ["Pakan", "Telur"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Jenis harga harus Pakan atau Telur."
+            )
+
+        if data.harga <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Harga harus lebih dari 0."
+            )
+
+        payload = ubah_ke_database_harga(data)
+
+        hasil = (
+            supabase.table("data_harga")
+            .update(payload)
+            .eq("id", data_id)
+            .execute()
+        )
+
+        if not hasil.data:
+            raise HTTPException(
+                status_code=404,
+                detail="Data harga tidak ditemukan."
+            )
+
+        return {
+            "status": "success",
+            "message": "Data harga berhasil diperbarui",
+            "data": format_data_harga(hasil.data[0])
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal memperbarui data harga: {str(e)}"
+        )
+
+
+# ==========================================
+# DATA HARGA - HAPUS DATA
+# ==========================================
+
+@app.delete("/data-harga/{data_id}")
+def hapus_data_harga(data_id: int):
+    try:
+        hasil = (
+            supabase.table("data_harga")
+            .delete()
+            .eq("id", data_id)
+            .execute()
+        )
+
+        if not hasil.data:
+            raise HTTPException(
+                status_code=404,
+                detail="Data harga tidak ditemukan."
+            )
+
+        return {
+            "status": "success",
+            "message": "Data harga berhasil dihapus"
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal menghapus data harga: {str(e)}"
         )

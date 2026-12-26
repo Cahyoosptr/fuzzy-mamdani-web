@@ -15,6 +15,8 @@ import {
   CalendarDays,
 } from "lucide-react";
 
+const API_URL = "http://127.0.0.1:8000";
+
 type DataHarga = {
   id: number;
   tanggal: string;
@@ -44,32 +46,62 @@ export default function DataHarga() {
   const [filter, setFilter] = useState("Semua");
   const [modal, setModal] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [menyimpan, setMenyimpan] = useState(false);
+  const [error, setError] = useState("");
 
   const [form, setForm] = useState({
-  tanggal: "",
-  jenis: "Pakan" as "Pakan" | "Telur",
-  nama: "",
-  harga: "",
-  catatan: "",
-});
+    tanggal: "",
+    jenis: "Pakan" as "Pakan" | "Telur",
+    nama: "",
+    harga: "",
+    catatan: "",
+  });
 
-useEffect(() => {
-  const hariIni = new Date().toISOString().slice(0, 10);
+  // ==========================================
+  // AMBIL DATA DARI BACKEND
+  // ==========================================
 
-  setForm((sebelumnya) => ({
-    ...sebelumnya,
-    tanggal: sebelumnya.tanggal || hariIni,
-  }));
-}, []);
+  const ambilData = async () => {
+    try {
+      setError("");
+
+      const response = await fetch(`${API_URL}/data-harga`);
+      const hasil = await response.json();
+
+      if (!response.ok) {
+        throw new Error(hasil.detail || "Gagal mengambil data harga.");
+      }
+
+      setData(hasil.data || []);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Tidak dapat terhubung ke server."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    ambilData();
+  }, []);
+
+  // ==========================================
+  // FORM
+  // ==========================================
 
   const resetForm = () => {
     setForm({
-      tanggal: new Date().toISOString().slice(0, 10),
+      tanggal: new Date().toLocaleDateString("en-CA"),
       jenis: "Pakan",
       nama: "",
       harga: "",
       catatan: "",
     });
+
     setEditId(null);
   };
 
@@ -86,11 +118,16 @@ useEffect(() => {
       harga: String(item.harga),
       catatan: item.catatan,
     });
+
     setEditId(item.id);
     setModal(true);
   };
 
-  const simpanData = () => {
+  // ==========================================
+  // SIMPAN DATA
+  // ==========================================
+
+  const simpanData = async () => {
     if (!form.tanggal || !form.nama.trim() || !form.harga) {
       alert("Mohon lengkapi tanggal, nama, dan harga.");
       return;
@@ -103,35 +140,90 @@ useEffect(() => {
       return;
     }
 
-    if (editId !== null) {
-      setData((sebelumnya) =>
-        sebelumnya.map((item) =>
-          item.id === editId
-            ? { ...item, ...form, harga }
-            : item
-        )
-      );
-    } else {
-      const dataBaru: DataHarga = {
-        id: Date.now(),
+    try {
+      setMenyimpan(true);
+
+      const payload = {
         ...form,
+        nama: form.nama.trim(),
         harga,
       };
 
-      setData((sebelumnya) => [dataBaru, ...sebelumnya]);
-    }
+      const url =
+        editId !== null
+          ? `${API_URL}/data-harga/${editId}`
+          : `${API_URL}/data-harga`;
 
-    setModal(false);
-    resetForm();
+      const response = await fetch(url, {
+        method: editId !== null ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const hasil = await response.json();
+
+      if (!response.ok) {
+        throw new Error(hasil.detail || "Gagal menyimpan data harga.");
+      }
+
+      await ambilData();
+
+      setModal(false);
+      resetForm();
+
+      alert(
+        editId !== null
+          ? "Data harga berhasil diperbarui!"
+          : "Data harga berhasil disimpan!"
+      );
+    } catch (err) {
+      alert(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menyimpan data."
+      );
+    } finally {
+      setMenyimpan(false);
+    }
   };
 
-  const hapusData = (id: number) => {
-    if (confirm("Apakah kamu yakin ingin menghapus data harga ini?")) {
-      setData((sebelumnya) =>
-        sebelumnya.filter((item) => item.id !== id)
+  // ==========================================
+  // HAPUS DATA
+  // ==========================================
+
+  const hapusData = async (id: number) => {
+    if (!confirm("Apakah kamu yakin ingin menghapus data harga ini?")) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/data-harga/${id}`, {
+        method: "DELETE",
+      });
+
+      const hasil = await response.json();
+
+      if (!response.ok) {
+        throw new Error(hasil.detail || "Gagal menghapus data harga.");
+      }
+
+      await ambilData();
+
+      alert("Data harga berhasil dihapus!");
+    } catch (err) {
+      alert(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menghapus data."
       );
     }
   };
+
+  // ==========================================
+  // PENCARIAN DAN FILTER
+  // ==========================================
 
   const dataTampil = data.filter((item) => {
     const cocokCari =
@@ -148,6 +240,10 @@ useEffect(() => {
 
   const hargaPakanTerakhir = dataPakan[0]?.harga ?? 0;
   const hargaTelurTerakhir = dataTelur[0]?.harga ?? 0;
+
+  // ==========================================
+  // TAMPILAN
+  // ==========================================
 
   return (
     <div className="space-y-6 p-5 md:p-8">
@@ -169,6 +265,18 @@ useEffect(() => {
           Tambah Harga
         </button>
       </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+          {error}
+          <button
+            onClick={ambilData}
+            className="ml-2 font-semibold underline"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-3">
         <Summary
@@ -244,7 +352,13 @@ useEffect(() => {
             </thead>
 
             <tbody>
-              {dataTampil.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="py-14 text-center text-gray-400">
+                    Memuat data harga...
+                  </td>
+                </tr>
+              ) : dataTampil.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-14 text-center">
                     <div className="flex flex-col items-center text-gray-400">
@@ -422,17 +536,19 @@ useEffect(() => {
                   setModal(false);
                   resetForm();
                 }}
-                className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50"
+                disabled={menyimpan}
+                className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50"
               >
                 Batal
               </button>
 
               <button
                 onClick={simpanData}
-                className="flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700"
+                disabled={menyimpan}
+                className="flex items-center gap-2 rounded-xl bg-green-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50"
               >
                 <Save size={17} />
-                Simpan
+                {menyimpan ? "Menyimpan..." : "Simpan"}
               </button>
             </div>
           </div>
@@ -441,6 +557,10 @@ useEffect(() => {
     </div>
   );
 }
+
+// ==========================================
+// KOMPONEN FIELD
+// ==========================================
 
 function Field({
   label,
@@ -458,6 +578,10 @@ function Field({
     </div>
   );
 }
+
+// ==========================================
+// KOMPONEN SUMMARY
+// ==========================================
 
 function Summary({
   title,

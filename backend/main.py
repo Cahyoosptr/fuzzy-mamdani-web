@@ -158,7 +158,7 @@ def ubah_ke_database_catatan(data):
         "judul": data.judul,
         "isi": data.isi
     }
-    
+
 # ==========================================
 # HALAMAN UTAMA
 # ==========================================
@@ -543,4 +543,123 @@ def ambil_hasil_evaluasi():
         raise HTTPException(
             status_code=500,
             detail=f"Gagal mengambil hasil evaluasi: {str(e)}"
+        )
+
+
+# ==========================================
+# API CATATAN PETERNAKAN
+# ==========================================
+
+@app.get("/catatan")
+def ambil_catatan():
+    try:
+        hasil = (
+            supabase.table("catatan")
+            .select("*")
+            .order("tanggal", desc=True)
+            .order("id", desc=True)
+            .execute()
+        )
+
+        return {
+            "status": "success",
+            "data": [
+                format_catatan(row)
+                for row in hasil.data
+            ]
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal mengambil catatan: {str(e)}"
+        )
+
+
+@app.post("/catatan")
+def tambah_catatan(data: CatatanInput):
+    try:
+        payload = ubah_ke_database_catatan(data)
+
+        hasil = (
+            supabase.table("catatan")
+            .insert(payload)
+            .execute()
+        )
+
+        return {
+            "status": "success",
+            "message": "Catatan berhasil ditambahkan",
+            "data": format_catatan(hasil.data[0])
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal menambahkan catatan: {str(e)}"
+        )
+
+
+@app.put("/catatan/{catatan_id}")
+def edit_catatan(catatan_id: int, data: CatatanInput):
+    try:
+        payload = ubah_ke_database_catatan(data)
+
+        hasil = (
+            supabase.table("catatan")
+            .update(payload)
+            .eq("id", catatan_id)
+            .execute()
+        )
+
+        if not hasil.data:
+            raise HTTPException(
+                status_code=404,
+                detail="Catatan tidak ditemukan"
+            )
+
+        return {
+            "status": "success",
+            "message": "Catatan berhasil diperbarui",
+            "data": format_catatan(hasil.data[0])
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal memperbarui catatan: {str(e)}"
+        )
+
+
+@app.delete("/catatan/{catatan_id}")
+def hapus_catatan(catatan_id: int):
+    try:
+        hasil = (
+            supabase.table("catatan")
+            .delete()
+            .eq("id", catatan_id)
+            .execute()
+        )
+
+        if not hasil.data:
+            raise HTTPException(
+                status_code=404,
+                detail="Catatan tidak ditemukan"
+            )
+
+        return {
+            "status": "success",
+            "message": "Catatan berhasil dihapus"
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal menghapus catatan: {str(e)}"
         )

@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import Link from "next/link";
@@ -14,9 +15,8 @@ import {
   NotebookPen,
   Settings,
   Bell,
-  Egg,
   ChevronDown,
-  Leaf,
+  Sprout,
 } from "lucide-react";
 
 const menu = [
@@ -46,7 +46,7 @@ export default function AppShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const currentTitle = pageTitles[pathname] ?? "Fuzzy Telur";
+  const currentTitle = pageTitles[pathname] ?? "Smart Farm Analytics";
 
   return (
     <div className="min-h-screen bg-[#F5F8F5] md:flex">
@@ -54,21 +54,23 @@ export default function AppShell({
       {/* SIDEBAR */}
       <aside className="flex w-full flex-col bg-[#164B35] text-white md:fixed md:inset-y-0 md:w-[250px] md:overflow-y-auto">
 
+        {/* LOGO DAN IDENTITAS */}
         <div className="flex items-center gap-3 border-b border-white/10 px-6 py-6">
           <div className="rounded-xl bg-white/15 p-2.5">
-            <Egg size={25} />
+            <Sprout size={27} strokeWidth={2} className="text-green-200" />
           </div>
 
           <div>
-            <h1 className="text-xl font-bold tracking-wide">
-              Fuzzy Telur
+            <h1 className="text-lg font-bold tracking-wide">
+              Smart Farm
             </h1>
-            <p className="text-[10px] tracking-[2px] text-green-200">
-              SMART FARM ANALYTICS
+            <p className="text-[10px] font-semibold tracking-[2px] text-green-200">
+              ANALYTICS
             </p>
           </div>
         </div>
 
+        {/* MENU UTAMA */}
         <div className="px-4 pt-7">
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[2px] text-green-300">
             Menu Utama
@@ -101,6 +103,7 @@ export default function AppShell({
           </nav>
         </div>
 
+        {/* PENGATURAN */}
         <div className="px-4 pt-8">
           <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[2px] text-green-300">
             Lainnya
@@ -119,9 +122,10 @@ export default function AppShell({
           </Link>
         </div>
 
+        {/* INFORMASI APLIKASI */}
         <div className="mt-auto hidden p-4 md:block">
           <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
-            <Leaf size={23} className="mb-3 text-green-200" />
+            <Sprout size={25} className="mb-3 text-green-200" />
 
             <p className="text-sm font-semibold">Smart Farming</p>
 
@@ -131,7 +135,7 @@ export default function AppShell({
           </div>
 
           <p className="mt-5 text-center text-[10px] text-green-300">
-            © 2026 Fuzzy Telur
+            © 2026 Smart Farm Analytics
           </p>
         </div>
       </aside>
@@ -190,3 +194,4 @@ export default function AppShell({
     </div>
   );
 }
+

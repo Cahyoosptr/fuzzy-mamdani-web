@@ -65,6 +65,26 @@ class CatatanInput(BaseModel):
     judul: str
     isi: str
 
+class PengaturanInput(BaseModel):
+    nama_peternakan: str
+    nama_pengelola: str = ""
+    populasi_awal: int
+    jenis_ayam: str = "Ayam Petelur"
+    umur_ayam: str = ""
+    satuan_panen: str = "kg"
+    satuan_pakan: str = "kg"
+    mata_uang: str = "Rupiah"
+    nama_laporan: str = "Fuzzy Telur - Smart Farm Analytics"
+
+    # Parameter Fuzzy: boleh kosong sebelum ditentukan pengguna
+    panen_min: float | None = None
+    panen_max: float | None = None
+
+    harga_pakan_min: float | None = None
+    harga_pakan_max: float | None = None
+
+    harga_jual_min: float | None = None
+    harga_jual_max: float | None = None
 # ==========================================
 # FUNGSI FORMAT DATA
 # ==========================================
@@ -663,3 +683,186 @@ def hapus_catatan(catatan_id: int):
             status_code=500,
             detail=f"Gagal menghapus catatan: {str(e)}"
         )
+
+
+
+# ==========================================
+# PENGATURAN PROFIL PETERNAKAN DAN FUZZY
+# ==========================================
+
+def format_pengaturan(row):
+    return {
+        "id": int(row["id"]),
+        "nama_peternakan": row["nama_peternakan"],
+        "nama_pengelola": row.get("nama_pengelola") or "",
+        "populasi_awal": int(row["populasi_awal"]),
+        "jenis_ayam": row.get("jenis_ayam") or "Ayam Petelur",
+        "umur_ayam": row.get("umur_ayam") or "",
+        "satuan_panen": row["satuan_panen"],
+        "satuan_pakan": row["satuan_pakan"],
+        "mata_uang": row.get("mata_uang") or "Rupiah",
+        "nama_laporan": row.get("nama_laporan") or "Fuzzy Telur - Smart Farm Analytics",
+
+        # Parameter Fuzzy
+        "panen_min": row.get("panen_min"),
+        "panen_max": row.get("panen_max"),
+        "harga_pakan_min": row.get("harga_pakan_min"),
+        "harga_pakan_max": row.get("harga_pakan_max"),
+        "harga_jual_min": row.get("harga_jual_min"),
+        "harga_jual_max": row.get("harga_jual_max")
+    }
+
+
+@app.get("/pengaturan")
+def ambil_pengaturan():
+    try:
+        hasil = (
+            supabase.table("pengaturan")
+            .select("*")
+            .order("id", desc=False)
+            .limit(1)
+            .execute()
+        )
+
+        if hasil.data:
+            return {
+                "status": "success",
+                "data": format_pengaturan(hasil.data[0])
+            }
+
+        data_default = {
+            "nama_peternakan": "Peternakan Ayam Petelur",
+            "populasi_awal": 1000,
+            "jenis_ayam": "Ayam Petelur",
+            "satuan_panen": "kg",
+            "satuan_pakan": "kg",
+            "mata_uang": "Rupiah",
+            "nama_laporan": "Fuzzy Telur - Smart Farm Analytics",
+
+            # Parameter Fuzzy sengaja dikosongkan
+            "panen_min": None,
+            "panen_max": None,
+            "harga_pakan_min": None,
+            "harga_pakan_max": None,
+            "harga_jual_min": None,
+            "harga_jual_max": None
+        }
+
+        baru = (
+            supabase.table("pengaturan")
+            .insert(data_default)
+            .execute()
+        )
+
+        return {
+            "status": "success",
+            "data": format_pengaturan(baru.data[0])
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal mengambil pengaturan: {str(e)}"
+        )
+
+
+@app.put("/pengaturan")
+def simpan_pengaturan(data: PengaturanInput):
+    try:
+        if data.populasi_awal <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="Populasi ayam harus lebih dari 0."
+            )
+
+        # Validasi rentang parameter Fuzzy
+        pasangan_rentang = [
+            ("Panen", data.panen_min, data.panen_max),
+            ("Harga pakan", data.harga_pakan_min, data.harga_pakan_max),
+            ("Harga jual", data.harga_jual_min, data.harga_jual_max)
+        ]
+
+        for nama, minimum, maksimum in pasangan_rentang:
+            if (minimum is None) != (maksimum is None):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Minimum dan maksimum {nama} harus diisi berpasangan."
+                )
+
+            if minimum is not None and minimum >= maksimum:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Minimum {nama} harus lebih kecil dari maksimum."
+                )
+
+        hasil = (
+            supabase.table("pengaturan")
+            .select("id")
+            .order("id", desc=False)
+            .limit(1)
+            .execute()
+        )
+
+        payload = {
+            "nama_peternakan": data.nama_peternakan,
+            "nama_pengelola": data.nama_pengelola,
+            "populasi_awal": data.populasi_awal,
+            "jenis_ayam": data.jenis_ayam,
+            "umur_ayam": data.umur_ayam,
+            "satuan_panen": data.satuan_panen,
+            "satuan_pakan": data.satuan_pakan,
+            "mata_uang": data.mata_uang,
+            "nama_laporan": data.nama_laporan,
+
+            # Simpan parameter Fuzzy
+            "panen_min": data.panen_min,
+            "panen_max": data.panen_max,
+            "harga_pakan_min": data.harga_pakan_min,
+            "harga_pakan_max": data.harga_pakan_max,
+            "harga_jual_min": data.harga_jual_min,
+            "harga_jual_max": data.harga_jual_max,
+
+            "updated_at": tanggal_update_pengaturan()
+        }
+
+        if hasil.data:
+            id_pengaturan = hasil.data[0]["id"]
+
+            tersimpan = (
+                supabase.table("pengaturan")
+                .update(payload)
+                .eq("id", id_pengaturan)
+                .execute()
+            )
+        else:
+            tersimpan = (
+                supabase.table("pengaturan")
+                .insert(payload)
+                .execute()
+            )
+
+        if not tersimpan.data:
+            raise HTTPException(
+                status_code=500,
+                detail="Pengaturan gagal disimpan."
+            )
+
+        return {
+            "status": "success",
+            "message": "Pengaturan berhasil disimpan.",
+            "data": format_pengaturan(tersimpan.data[0])
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Gagal menyimpan pengaturan: {str(e)}"
+        )
+
+
+def tanggal_update_pengaturan():
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).isoformat()

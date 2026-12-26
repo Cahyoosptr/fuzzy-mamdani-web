@@ -16,6 +16,8 @@ import {
   FileSpreadsheet,
 } from "lucide-react";
 
+const API_URL = "http://127.0.0.1:8000";
+
 type DataHarian = {
   id: number;
   tanggal: string;
@@ -46,6 +48,9 @@ export default function DataHarianPage() {
   const [modal, setModal] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   const [cari, setCari] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [menyimpan, setMenyimpan] = useState(false);
+  const [error, setError] = useState("");
 
   const [form, setForm] = useState({
     tanggal: "",
@@ -57,6 +62,41 @@ export default function DataHarianPage() {
     catatan: "",
   });
 
+  // ==========================================
+  // AMBIL DATA DARI DATABASE
+  // ==========================================
+
+  async function ambilData() {
+    try {
+      setError("");
+
+      const response = await fetch(`${API_URL}/data-harian`);
+
+      if (!response.ok) {
+        throw new Error("Gagal mengambil data dari server.");
+      }
+
+      const hasil = await response.json();
+
+      setData(hasil.data || []);
+    } catch (err) {
+      console.error(err);
+      setError(
+        "Tidak dapat mengambil data. Pastikan backend FastAPI sedang berjalan."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    ambilData();
+  }, []);
+
+  // ==========================================
+  // PERHITUNGAN EKONOMI
+  // ==========================================
+
   const biayaPakan =
     Number(form.pakan || 0) * Number(form.hargaPakan || 0);
 
@@ -64,6 +104,10 @@ export default function DataHarianPage() {
     Number(form.panen || 0) * Number(form.hargaJual || 0);
 
   const selisih = nilaiPenjualan - biayaPakan;
+
+  // ==========================================
+  // MODAL TAMBAH DATA
+  // ==========================================
 
   function bukaTambah() {
     setEditId(null);
@@ -79,6 +123,10 @@ export default function DataHarianPage() {
     setModal(true);
   }
 
+  // ==========================================
+  // MODAL EDIT DATA
+  // ==========================================
+
   function bukaEdit(item: DataHarian) {
     setEditId(item.id);
     setForm({
@@ -93,7 +141,11 @@ export default function DataHarianPage() {
     setModal(true);
   }
 
-  function simpanData(e: React.FormEvent<HTMLFormElement>) {
+  // ==========================================
+  // SIMPAN DAN UPDATE DATA KE DATABASE
+  // ==========================================
+
+  async function simpanData(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
     const panen = Number(form.panen);
@@ -111,6 +163,17 @@ export default function DataHarianPage() {
       !form.hargaJual
     ) {
       alert("Mohon lengkapi semua kolom wajib.");
+      return;
+    }
+
+    if (
+      !Number.isFinite(panen) ||
+      !Number.isFinite(populasi) ||
+      !Number.isFinite(pakan) ||
+      !Number.isFinite(hargaPakan) ||
+      !Number.isFinite(hargaJual)
+    ) {
+      alert("Pastikan semua angka diisi dengan benar.");
       return;
     }
 
@@ -136,8 +199,7 @@ export default function DataHarianPage() {
       return;
     }
 
-    const item: DataHarian = {
-      id: editId ?? Date.now(),
+    const payload = {
       tanggal: form.tanggal,
       panen,
       populasi,
@@ -147,33 +209,88 @@ export default function DataHarianPage() {
       catatan: form.catatan,
     };
 
-    if (editId !== null) {
-      setData((lama) =>
-        lama.map((row) => (row.id === editId ? item : row))
-      );
-    } else {
-      if (data.some((row) => row.tanggal === form.tanggal)) {
-        alert(
-          "Tanggal tersebut sudah memiliki data. Silakan edit data yang ada."
+    try {
+      setMenyimpan(true);
+
+      const url =
+        editId !== null
+          ? `${API_URL}/data-harian/${editId}`
+          : `${API_URL}/data-harian`;
+
+      const response = await fetch(url, {
+        method: editId !== null ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const hasil = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          hasil.detail || "Gagal menyimpan data harian."
         );
-        return;
       }
 
-      setData((lama) =>
-        [...lama, item].sort((a, b) =>
-          b.tanggal.localeCompare(a.tanggal)
-        )
+      await ambilData();
+
+      setModal(false);
+      alert(
+        editId !== null
+          ? "Data harian berhasil diperbarui."
+          : "Data harian berhasil disimpan."
+      );
+    } catch (err) {
+      console.error(err);
+
+      alert(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menyimpan data."
+      );
+    } finally {
+      setMenyimpan(false);
+    }
+  }
+
+  // ==========================================
+  // HAPUS DATA DARI DATABASE
+  // ==========================================
+
+  async function hapusData(id: number) {
+    if (!confirm("Apakah kamu yakin ingin menghapus data ini?")) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_URL}/data-harian/${id}`, {
+        method: "DELETE",
+      });
+
+      const hasil = await response.json();
+
+      if (!response.ok) {
+        throw new Error(hasil.detail || "Gagal menghapus data.");
+      }
+
+      await ambilData();
+
+      alert("Data harian berhasil dihapus.");
+    } catch (err) {
+      console.error(err);
+
+      alert(
+        err instanceof Error
+          ? err.message
+          : "Terjadi kesalahan saat menghapus data."
       );
     }
-
-    setModal(false);
   }
 
-  function hapusData(id: number) {
-    if (confirm("Apakah kamu yakin ingin menghapus data ini?")) {
-      setData((lama) => lama.filter((row) => row.id !== id));
-    }
-  }
+  // ==========================================
+  // PENCARIAN DATA
+  // ==========================================
 
   const hasilFilter = data.filter(
     (item) =>
@@ -185,6 +302,19 @@ export default function DataHarianPage() {
 
   return (
     <div className="space-y-6 p-5 md:p-8">
+      {/* PESAN ERROR */}
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+          <button
+            onClick={ambilData}
+            className="ml-2 font-semibold underline"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
+
       {/* RINGKASAN DATA */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
@@ -196,7 +326,7 @@ export default function DataHarianPage() {
             {data.length}
           </p>
           <p className="mt-1 text-xs text-gray-400">
-            Catatan harian tersimpan sementara
+            Catatan harian tersimpan di database
           </p>
         </div>
 
@@ -287,85 +417,95 @@ export default function DataHarianPage() {
             </thead>
 
             <tbody className="divide-y divide-gray-100">
-              {hasilFilter.map((item) => {
-                const biaya = item.pakan * item.hargaPakan;
-                const penjualan = item.panen * item.hargaJual;
-                const keuntungan = penjualan - biaya;
-
-                return (
-                  <tr key={item.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-4 font-medium text-gray-700">
-                      {formatTanggal(item.tanggal)}
-                    </td>
-
-                    <td className="px-4 py-4 text-gray-600">
-                      {item.panen} kg
-                    </td>
-
-                    <td className="px-4 py-4 text-gray-600">
-                      {item.populasi.toLocaleString("id-ID")} ekor
-                    </td>
-
-                    <td className="px-4 py-4 text-gray-600">
-                      {item.pakan} kg
-                    </td>
-
-                    <td className="px-4 py-4 text-gray-600">
-                      {formatRupiah(biaya)}
-                    </td>
-
-                    <td className="px-4 py-4 text-gray-600">
-                      {formatRupiah(penjualan)}
-                    </td>
-
-                    <td
-                      className={`px-4 py-4 font-semibold ${
-                        keuntungan >= 0
-                          ? "text-green-700"
-                          : "text-red-600"
-                      }`}
-                    >
-                      {formatRupiah(keuntungan)}
-                    </td>
-
-                    <td className="px-4 py-4">
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => bukaEdit(item)}
-                          className="rounded-lg bg-blue-50 p-2 text-blue-700 hover:bg-blue-100"
-                          title="Edit"
-                        >
-                          <Pencil size={16} />
-                        </button>
-
-                        <button
-                          onClick={() => hapusData(item.id)}
-                          className="rounded-lg bg-red-50 p-2 text-red-600 hover:bg-red-100"
-                          title="Hapus"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-
-              {hasilFilter.length === 0 && (
+              {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-14 text-center">
-                    <FileSpreadsheet
-                      className="mx-auto mb-3 text-gray-300"
-                      size={35}
-                    />
-                    <p className="font-medium text-gray-500">
-                      Belum ada data harian
-                    </p>
-                    <p className="mt-1 text-xs text-gray-400">
-                      Klik Tambah Data untuk mulai mengisi data.
-                    </p>
+                  <td colSpan={8} className="px-4 py-14 text-center text-gray-500">
+                    Memuat data dari database...
                   </td>
                 </tr>
+              ) : (
+                <>
+                  {hasilFilter.map((item) => {
+                    const biaya = item.pakan * item.hargaPakan;
+                    const penjualan = item.panen * item.hargaJual;
+                    const keuntungan = penjualan - biaya;
+
+                    return (
+                      <tr key={item.id} className="hover:bg-gray-50">
+                        <td className="px-4 py-4 font-medium text-gray-700">
+                          {formatTanggal(item.tanggal)}
+                        </td>
+
+                        <td className="px-4 py-4 text-gray-600">
+                          {item.panen} kg
+                        </td>
+
+                        <td className="px-4 py-4 text-gray-600">
+                          {item.populasi.toLocaleString("id-ID")} ekor
+                        </td>
+
+                        <td className="px-4 py-4 text-gray-600">
+                          {item.pakan} kg
+                        </td>
+
+                        <td className="px-4 py-4 text-gray-600">
+                          {formatRupiah(biaya)}
+                        </td>
+
+                        <td className="px-4 py-4 text-gray-600">
+                          {formatRupiah(penjualan)}
+                        </td>
+
+                        <td
+                          className={`px-4 py-4 font-semibold ${
+                            keuntungan >= 0
+                              ? "text-green-700"
+                              : "text-red-600"
+                          }`}
+                        >
+                          {formatRupiah(keuntungan)}
+                        </td>
+
+                        <td className="px-4 py-4">
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => bukaEdit(item)}
+                              className="rounded-lg bg-blue-50 p-2 text-blue-700 hover:bg-blue-100"
+                              title="Edit"
+                            >
+                              <Pencil size={16} />
+                            </button>
+
+                            <button
+                              onClick={() => hapusData(item.id)}
+                              className="rounded-lg bg-red-50 p-2 text-red-600 hover:bg-red-100"
+                              title="Hapus"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+
+                  {hasilFilter.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-14 text-center">
+                        <FileSpreadsheet
+                          className="mx-auto mb-3 text-gray-300"
+                          size={35}
+                        />
+                        <p className="font-medium text-gray-500">
+                          Belum ada data harian
+                        </p>
+                        <p className="mt-1 text-xs text-gray-400">
+                          Klik Tambah Data untuk mulai mengisi data.
+                        </p>
+                      </td>
+                    </tr>
+                  )}
+                </>
               )}
             </tbody>
           </table>
@@ -501,17 +641,19 @@ export default function DataHarianPage() {
                 <button
                   type="button"
                   onClick={() => setModal(false)}
-                  className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+                  disabled={menyimpan}
+                  className="rounded-xl border border-gray-200 px-5 py-3 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50"
                 >
                   Batal
                 </button>
 
                 <button
                   type="submit"
-                  className="flex items-center justify-center gap-2 rounded-xl bg-[#176B45] px-6 py-3 text-sm font-semibold text-white hover:bg-[#125638]"
+                  disabled={menyimpan}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#176B45] px-6 py-3 text-sm font-semibold text-white hover:bg-[#125638] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Save size={17} />
-                  Simpan Data
+                  {menyimpan ? "Menyimpan..." : "Simpan Data"}
                 </button>
               </div>
             </form>

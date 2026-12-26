@@ -47,7 +47,7 @@ export default function DataHarianPage() {
   const [cari, setCari] = useState("");
 
   const [form, setForm] = useState({
-    tanggal: new Date().toLocaleDateString("en-CA"),
+    tanggal: new Date().toISOString().slice(0, 10),
     panen: "",
     populasi: "",
     pakan: "",

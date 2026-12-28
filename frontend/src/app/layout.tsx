@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Fuzzy Telur – Smart Farm Analytics",
+  title: "Smart Farm Analytics",
   description:
     "Sistem Evaluasi Keuntungan Penjualan Telur dengan Metode Fuzzy Mamdani",
 };

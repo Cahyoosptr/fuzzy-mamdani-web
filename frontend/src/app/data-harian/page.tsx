@@ -177,23 +177,6 @@ export default function DataHarianPage() {
       return;
     }
 
-    if (panen < 40 || panen > 54) {
-      alert(
-        "Hasil panen harus antara 40 sampai 54 kg sesuai batas sistem Fuzzy Mamdani."
-      );
-      return;
-    }
-
-    if (hargaPakan < 7500 || hargaPakan > 8800) {
-      alert("Harga pakan harus antara Rp7.500 sampai Rp8.800.");
-      return;
-    }
-
-    if (hargaJual < 18000 || hargaJual > 25000) {
-      alert("Harga jual harus antara Rp18.000 sampai Rp25.000.");
-      return;
-    }
-
     if (populasi <= 0 || pakan <= 0) {
       alert("Populasi dan penggunaan pakan harus lebih dari nol.");
       return;

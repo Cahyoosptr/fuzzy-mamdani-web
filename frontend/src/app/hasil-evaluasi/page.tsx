@@ -25,7 +25,7 @@ type HasilEvaluasi = {
   kategori: string;
 };
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://smartfarm-backend-one.vercel.app";
 
 function formatTanggal(tanggal: string) {
   return new Date(tanggal + "T00:00:00").toLocaleDateString("id-ID", {

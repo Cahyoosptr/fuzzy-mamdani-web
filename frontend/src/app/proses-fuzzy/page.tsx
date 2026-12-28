@@ -20,7 +20,7 @@ type Hasil = {
   keterangan: string;
 };
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://smartfarm-backend-one.vercel.app";
 
 function tanggalHariIni() {
   const sekarang = new Date();

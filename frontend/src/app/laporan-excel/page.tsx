@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import * as XLSX from "xlsx-js-style";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = "https://smartfarm-backend-one.vercel.app";
 
 type DataLaporan = {
   dataHarian: any[];
